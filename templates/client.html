@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>FitTafrit - Your Program</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2563eb; --primary-hover: #1d4ed8; --danger-color: #ef4444;
+            --success-color: #10b981; --success-hover: #059669; --background-color: #f3f4f6; --card-background: #ffffff;
+            --text-color: #1f2937; --border-color: #e5e7eb; --muted-text: #6b7280; --input-highlight: #e0f2fe;
+        }
+        body { font-family: 'Inter', sans-serif; background-color: var(--background-color); color: var(--text-color); margin: 0; padding: 0; }
+        .container { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+        .week-card { background: var(--card-background); border-radius: 8px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border-color); }
+        .week-summary { background-color: var(--primary-color); color: white; padding: 1rem 1.5rem; cursor: pointer; list-style: none; display: flex; align-items: center; border-radius: 8px; }
+        .week-summary::-webkit-details-marker { display: none; }
+        .week-summary h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+        .week-card[open] .week-summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+        .week-details { padding: 1rem; }
+
+        .workout-section { padding: 1.5rem; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 1.5rem; background: white; }
+        .workout-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-color); }
+        .workout-title { font-size: 1.25rem; font-weight: 600; margin: 0; color: #111827; }
+
+        .btn-done { background-color: #e5e7eb; color: #374151; border: none; padding: 0.5rem 1rem; border-radius: 6px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-done:hover { background-color: #d1d5db; }
+        .btn-done.completed { background-color: var(--success-color); color: white; }
+        .btn-done.completed:hover { background-color: var(--success-hover); }
+
+        .exercise-block { margin-bottom: 2rem; }
+        .exercise-header { margin-bottom: 0.5rem; }
+        .exercise-name { font-weight: 700; font-size: 1.1rem; color: #111827; }
+        .exercise-meta { font-size: 0.9rem; color: var(--muted-text); margin-top: 2px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th { background-color: #f9fafb; color: var(--muted-text); font-weight: 600; text-align: left; padding: 0.75rem 0.5rem; font-size: 0.75rem; text-transform: uppercase; border-bottom: 2px solid var(--border-color); }
+        td { padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+
+        input { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 4px; font-family: inherit; box-sizing: border-box; font-size: 0.95rem; }
+        .client-input { background-color: var(--input-highlight); border: 1px solid #93c5fd; font-weight: 600; color: #0369a1; text-align: center; }
+        .client-input:focus { outline: none; border-color: var(--primary-color); background-color: white; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+        .target-val { display: block; font-size: 0.75rem; color: var(--muted-text); margin-bottom: 4px; font-weight: 500; }
+
+        /* Mobile adjustments */
+        @media (max-width: 640px) {
+            .container { padding: 10px; }
+            th, td { padding: 0.5rem 0.25rem; font-size: 0.85rem; }
+            input { padding: 6px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="program-container"></div>
+
+    <script>
+        let data = {{ data | tojson }};
+
+        function renderProgram() {
+            const container = document.getElementById('program-container');
+            container.innerHTML = '';
+            if (!data.weeks || data.weeks.length === 0) {
+                container.innerHTML = '<div class="week-card" style="padding:2rem;text-align:center;">No Program Assigned</div>';
+                return;
+            }
+
+            data.weeks.forEach((week, weekIndex) => {
+                const weekCard = document.createElement('details');
+                weekCard.className = 'week-card';
+                // Open the first week by default, or all of them. Let's open the last one or all.
+                // Or just open all for now as user requested expandability.
+                weekCard.open = true;
+
+                let weekHtml = `<summary class="week-summary"><h2>Week ${weekIndex + 1}</h2></summary><div class="week-details">`;
+
+                if (week.workouts) {
+                    week.workouts.forEach((workout, workoutIndex) => {
+                        const isDone = workout.is_done === true;
+                        const btnClass = isDone ? 'btn-done completed' : 'btn-done';
+                        const btnText = isDone ? 'Done ✓' : 'Mark Done';
+
+                        weekHtml += `<div class="workout-section">
+                            <div class="workout-title-row">
+                                <h3 class="workout-title">${workout.name || 'Workout ' + (workoutIndex + 1)}</h3>
+                                <button class="${btnClass}" onclick="markWorkoutDone(${weekIndex}, ${workoutIndex}, this)">${btnText}</button>
+                            </div>`;
+
+                        if (workout.exercises) {
+                            workout.exercises.forEach((exercise, exerciseIndex) => {
+                                weekHtml += `<div class="exercise-block">
+                                    <div class="exercise-header">
+                                        <div class="exercise-name">${exercise.name || 'Exercise'}</div>
+                                        <div class="exercise-meta">${exercise.muscle_group || ''}</div>
+                                    </div>
+                                    <table>
+                                        <thead><tr>
+                                            <th style="width: 8%">Set</th>
+                                            <th style="width: 28%">Reps</th>
+                                            <th style="width: 28%">Weight</th>
+                                            <th style="width: 28%">Intensity</th>
+                                            <th style="width: 8%"></th>
+                                        </tr></thead>
+                                        <tbody>`;
+
+                                if (exercise.sets) {
+                                    exercise.sets.forEach((set, setIndex) => {
+                                        weekHtml += `<tr>
+                                            <td style="text-align:center; color:#6b7280;">${setIndex + 1}</td>
+                                            <td>
+                                                <span class="target-val">Target: ${set.reps || '-'}</span>
+                                                <input type="text" class="client-input" value="${set.client_reps !== undefined ? set.client_reps : ''}"
+                                                    onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'client_reps', this.value)">
+                                            </td>
+                                            <td>
+                                                <span class="target-val">Target: ${set.weight || '-'}</span>
+                                                <input type="text" class="client-input" value="${set.client_weight !== undefined ? set.client_weight : ''}"
+                                                    onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'client_weight', this.value)">
+                                            </td>
+                                            <td>
+                                                <span class="target-val">Target: ${set.intensity || '-'}</span>
+                                                <input type="text" class="client-input" value="${set.client_intensity !== undefined ? set.client_intensity : ''}"
+                                                    onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'client_intensity', this.value)">
+                                            </td>
+                                            <td><!-- Spacer --></td>
+                                        </tr>`;
+                                    });
+                                }
+                                weekHtml += `</tbody></table></div>`;
+                            });
+                        }
+                        weekHtml += `</div>`;
+                    });
+                }
+                weekHtml += `</div>`;
+                weekCard.innerHTML = weekHtml;
+                container.appendChild(weekCard);
+            });
+        }
+
+        function updateSet(wi, woi, ei, si, field, value) {
+            if (!data.weeks[wi].workouts[woi].exercises[ei].sets[si]) return;
+            data.weeks[wi].workouts[woi].exercises[ei].sets[si][field] = value;
+            saveData();
+        }
+
+        function markWorkoutDone(wi, woi, btn) {
+            const workout = data.weeks[wi].workouts[woi];
+
+            // Toggle or just set to true? User said "until first time pushed, after that remains green".
+            // So we just set to true.
+            workout.is_done = true;
+
+            btn.innerText = 'Saving...';
+            saveData().then(() => {
+                btn.className = 'btn-done completed';
+                btn.innerText = 'Done ✓';
+            });
+        }
+
+        function saveData() {
+            return fetch('/client/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+
+        renderProgram();
+    </script>
+</body>
+</html>

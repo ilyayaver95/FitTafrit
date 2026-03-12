@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>FitTafrit - Trainer Studio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #2563eb; --primary-hover: #1d4ed8; --danger-color: #ef4444; --danger-hover: #dc2626;
+            --success-color: #10b981; --success-hover: #059669; --background-color: #f3f4f6; --card-background: #ffffff;
+            --text-color: #1f2937; --border-color: #e5e7eb; --muted-text: #6b7280;
+        }
+        body { font-family: 'Inter', sans-serif; margin: 0; background-color: var(--background-color); color: var(--text-color); }
+        .navbar { background-color: #1f2937; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .navbar h1 { margin: 0; font-size: 1.5rem; }
+        .container { max-width: 1400px; margin: 2rem auto; padding: 0 1rem; }
+        .btn { padding: 0.5rem 1rem; border: none; border-radius: 6px; font-weight: 500; cursor: pointer; transition: background-color 0.2s; font-size: 0.875rem; }
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-secondary { background-color: #6b7280; color: white; }
+        .btn-success { background-color: var(--success-color); color: white; }
+        .btn-danger { background-color: var(--danger-color); color: white; }
+        .btn-sm { padding: 0.25rem 0.5rem; font-size: 0.75rem; }
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .week-card { background: var(--card-background); border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1rem; border: 1px solid var(--border-color); }
+        .week-summary { padding: 1rem 1.5rem; cursor: pointer; display: flex; justify-content: space-between; align-items: center; list-style: none; }
+        .week-summary::-webkit-details-marker { display: none; }
+        .week-summary h2 { margin: 0; font-size: 1.25rem; }
+        .week-details { padding: 0 1.5rem 1.5rem 1.5rem; }
+        .workout-section { padding: 1.5rem; border: 1px solid var(--border-color); border-radius: 8px; margin-top: 1rem; }
+        .workout-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .workout-header input { font-size: 1.1rem; font-weight: 600; color: #4b5563; border: 1px solid transparent; padding: 5px; }
+        .workout-header input:hover, .workout-header input:focus { border: 1px solid var(--border-color); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 1rem; min-width: 900px; }
+        th, td { padding: 0.5rem; text-align: center; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        th { background-color: #f9fafb; font-weight: 600; color: var(--muted-text); text-transform: uppercase; font-size: 0.7rem; }
+        input { width: 100%; padding: 0.4rem; border: 1px solid #d1d5db; border-radius: 4px; box-sizing: border-box; font-size: 0.85rem; }
+        .client-val { font-weight: bold; color: var(--primary-color); background-color: #eff6ff; padding: 0.4rem; border-radius: 4px; display: block; min-height: 1.2em; }
+        .exercise-header { display: flex; justify-content: space-between; align-items: center; background-color: #f3f4f6; padding: 0.75rem; border-radius: 6px; margin-top: 1.5rem; border: 1px solid var(--border-color); }
+        .exercise-inputs { display: flex; gap: 10px; align-items: center; flex-grow: 1; margin-right: 1rem; }
+
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 2rem; border-radius: 8px; width: 95%; max-width: 1400px; max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+        .modal-body { display: flex; gap: 2rem; flex: 1; }
+        .modal-options { width: 250px; flex-shrink: 0; }
+        .modal-chart { flex-grow: 1; min-height: 400px; }
+        .checkbox-group { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); padding: 0.5rem; border-radius: 4px; margin-bottom: 1rem; }
+        .checkbox-group label { display: block; margin-bottom: 0.25rem; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <h1>FitTafrit Studio</h1>
+        <div>
+            <button class="btn btn-secondary" onclick="showGraphModal()">Show Graphs</button>
+            <button class="btn btn-success" onclick="saveProgram()">Save Program</button>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="toolbar">
+            <h2>Your Training Plan</h2>
+            <button class="btn btn-primary" onclick="addWeek()">+ Add New Week</button>
+        </div>
+        <div id="weeks-list"></div>
+    </div>
+
+    <!-- Graph Modal -->
+    <div class="modal-overlay" id="graph-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Progress Tracker</h2>
+                <button class="btn btn-danger" onclick="hideGraphModal()">Close</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-options">
+                    <h4>Select Weeks</h4>
+                    <div id="week-selection" class="checkbox-group"></div>
+                    <h4>Select Exercises</h4>
+                    <div id="exercise-selection" class="checkbox-group"></div>
+                    <button class="btn btn-primary" style="width: 100%;" onclick="generateGraph()">Update Graph</button>
+                </div>
+                <div class="modal-chart">
+                    <canvas id="progress-chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let data = {{ data | tojson }};
+        let progressChart = null;
+        if (!data.weeks) data.weeks = [];
+
+        function renderProgram() {
+            const weeksList = document.getElementById('weeks-list');
+            weeksList.innerHTML = '';
+            data.weeks.forEach((week, weekIndex) => {
+                const weekElement = document.createElement('details');
+                weekElement.className = 'week-card';
+                weekElement.open = true;
+
+                let weekSummary = `<summary class="week-summary"><h2>Week ${weekIndex + 1}</h2><div>
+                    <button class="btn btn-primary btn-sm" onclick="event.preventDefault(); addWorkout(${weekIndex})">+ Add Workout</button>
+                    <button class="btn btn-danger btn-sm" onclick="event.preventDefault(); deleteWeek(${weekIndex})">Delete Week</button>
+                </div></summary>`;
+
+                let weekDetails = '<div class="week-details">';
+                (week.workouts || []).forEach((workout, workoutIndex) => {
+                    const doneBadge = workout.is_done ? '<span style="color:var(--success-color); font-weight:bold; margin-left:10px;">(Completed)</span>' : '';
+                    weekDetails += `<div class="workout-section">
+                        <div class="workout-header">
+                            <div style="display:flex; align-items:center;">
+                                <input type="text" value="${workout.name || `Workout ${workoutIndex + 1}`}" onchange="updateWorkoutName(${weekIndex}, ${workoutIndex}, this.value)" placeholder="e.g., Push Day" style="width:auto; min-width:200px;">
+                                ${doneBadge}
+                            </div>
+                            <button class="btn btn-danger btn-sm" onclick="deleteWorkout(${weekIndex}, ${workoutIndex})">Remove Workout</button>
+                        </div>`;
+
+                    (workout.exercises || []).forEach((exercise, exerciseIndex) => {
+                        weekDetails += `<div class="exercise-block">
+                            <div class="exercise-header">
+                                <div class="exercise-inputs">
+                                    <input type="text" value="${exercise.name || ''}" onchange="updateExerciseMeta(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, 'name', this.value)" placeholder="Exercise Name" style="font-weight:600;">
+                                    <input type="text" value="${exercise.muscle_group || ''}" onchange="updateExerciseMeta(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, 'muscle_group', this.value)" placeholder="Muscle Group" style="width: 150px;">
+                                </div>
+                                <div>
+                                    <button class="btn btn-primary btn-sm" onclick="addSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex})">+ Add Set</button>
+                                    <button class="btn btn-danger btn-sm" onclick="deleteExercise(${weekIndex}, ${workoutIndex}, ${exerciseIndex})">Delete Exercise</button>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th rowspan="2">Set</th><th colspan="2">Reps</th><th colspan="2">Weight</th><th colspan="2">Intensity</th><th rowspan="2">Notes</th><th rowspan="2"></th>
+                                        </tr>
+                                        <tr>
+                                            <th>Target</th><th>Done</th><th>Target</th><th>Done</th><th>Target</th><th>Done</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>`;
+
+                        (exercise.sets || []).forEach((set, setIndex) => {
+                            weekDetails += `<tr>
+                                <td>${setIndex + 1}</td>
+                                <td><input type="text" value="${set.reps || ''}" onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'reps', this.value)"></td>
+                                <td><span class="client-val">${set.client_reps || '-'}</span></td>
+                                <td><input type="text" value="${set.weight || ''}" onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'weight', this.value)"></td>
+                                <td><span class="client-val">${set.client_weight || '-'}</span></td>
+                                <td><input type="text" value="${set.intensity || ''}" onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'intensity', this.value)"></td>
+                                <td><span class="client-val">${set.client_intensity || '-'}</span></td>
+                                <td><input type="text" value="${set.notes || ''}" onchange="updateSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex}, 'notes', this.value)"></td>
+                                <td><button class="btn btn-danger btn-sm" onclick="deleteSet(${weekIndex}, ${workoutIndex}, ${exerciseIndex}, ${setIndex})">X</button></td>
+                            </tr>`;
+                        });
+                        weekDetails += '</tbody></table></div></div>';
+                    });
+                    weekDetails += `<div style="margin-top: 1rem;"><button class="btn btn-primary" onclick="addExercise(${weekIndex}, ${workoutIndex})">+ Add Exercise</button></div></div>`;
+                });
+                weekDetails += '</div>';
+                weekElement.innerHTML = weekSummary + weekDetails;
+                weeksList.appendChild(weekElement);
+            });
+        }
+        function addWeek() {
+            if (data.weeks.length > 0) {
+                const lastWeek = data.weeks[data.weeks.length - 1];
+                const newWeek = JSON.parse(JSON.stringify(lastWeek));
+                if(newWeek.workouts) {
+                    newWeek.workouts.forEach(w => {
+                        w.is_done = false;
+                        if(w.exercises) {
+                            w.exercises.forEach(e => {
+                                if(e.sets) e.sets.forEach(s => { delete s.client_reps; delete s.client_weight; delete s.client_intensity; });
+                            });
+                        }
+                    });
+                }
+                data.weeks.push(newWeek);
+            } else { data.weeks.push({ workouts: [] }); }
+            renderProgram();
+        }
+        function deleteWeek(wi) { if (confirm('Delete week?')) { data.weeks.splice(wi, 1); renderProgram(); } }
+        function addWorkout(wi) { if (!data.weeks[wi].workouts) data.weeks[wi].workouts = []; data.weeks[wi].workouts.push({ exercises: [] }); renderProgram(); }
+        function deleteWorkout(wi, woi) { if (confirm('Delete workout?')) { data.weeks[wi].workouts.splice(woi, 1); renderProgram(); } }
+        function updateWorkoutName(wi, woi, name) { data.weeks[wi].workouts[woi].name = name; }
+        function addExercise(wi, woi) { if (!data.weeks[wi].workouts[woi].exercises) data.weeks[wi].workouts[woi].exercises = []; data.weeks[wi].workouts[woi].exercises.push({ name: '', muscle_group: '', sets: [{ reps: '', weight: '', intensity: '', notes: '' }] }); renderProgram(); }
+        function deleteExercise(wi, woi, ei) { data.weeks[wi].workouts[woi].exercises.splice(ei, 1); renderProgram(); }
+        function updateExerciseMeta(wi, woi, ei, field, value) { data.weeks[wi].workouts[woi].exercises[ei][field] = value; }
+        function addSet(wi, woi, ei) { data.weeks[wi].workouts[woi].exercises[ei].sets.push({ reps: '', weight: '', intensity: '', notes: '' }); renderProgram(); }
+        function deleteSet(wi, woi, ei, si) { data.weeks[wi].workouts[woi].exercises[ei].sets.splice(si, 1); renderProgram(); }
+        function updateSet(wi, woi, ei, si, field, value) { data.weeks[wi].workouts[woi].exercises[ei].sets[si][field] = value; }
+        function saveProgram() {
+            const btn = document.querySelector('.btn-success');
+            btn.innerText = 'Saving...';
+            fetch('/trainer/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+            .then(res => res.json()).then(result => {
+                btn.innerText = 'Save Program';
+                if (result.status === 'success') alert('Program Saved!'); else alert('Error saving.');
+            }).catch(err => { btn.innerText = 'Save Program'; alert('Connection Error.'); });
+        }
+
+        // --- GRAPH LOGIC ---
+        function showGraphModal() {
+            document.getElementById('graph-modal').style.display = 'flex';
+
+            // Weeks
+            const weekSel = document.getElementById('week-selection');
+            weekSel.innerHTML = data.weeks.map((w, i) => `
+                <label><input type="checkbox" name="week" value="${i}" checked> Week ${i + 1}</label>
+            `).join('');
+
+            // Exercises
+            const allExercises = new Set();
+            data.weeks.forEach(w => w.workouts?.forEach(wo => wo.exercises?.forEach(ex => { if(ex.name) allExercises.add(ex.name); })));
+
+            const exSel = document.getElementById('exercise-selection');
+            if (allExercises.size === 0) {
+                exSel.innerHTML = '<p>No exercises found.</p>';
+            } else {
+                exSel.innerHTML = [...allExercises].map(ex => `
+                    <label><input type="checkbox" name="exercise" value="${ex}" checked> ${ex}</label>
+                `).join('');
+            }
+
+            setTimeout(generateGraph, 100);
+        }
+
+        function hideGraphModal() {
+            document.getElementById('graph-modal').style.display = 'none';
+        }
+
+        function generateGraph() {
+            const selectedWeeks = [...document.querySelectorAll('#week-selection input:checked')].map(el => parseInt(el.value));
+            const selectedExerciseNames = [...document.querySelectorAll('#exercise-selection input:checked')].map(el => el.value);
+
+            if(selectedWeeks.length === 0 || selectedExerciseNames.length === 0) return;
+
+            // Colors for Exercises
+            const baseColors = ['#2563eb', '#dc2626', '#16a34a', '#ca8a04', '#9333ea', '#db2777', '#0891b2', '#be123c'];
+            const exerciseColorMap = {};
+            selectedExerciseNames.forEach((name, i) => {
+                exerciseColorMap[name] = baseColors[i % baseColors.length];
+            });
+
+            // Prepare Data Containers
+            const labels = [];
+            const goalValues = [];
+            const actualValues = [];
+            const goalColors = [];
+            const actualColors = [];
+
+            // Flatten logic: Week -> Workout -> Exercise -> Set
+            selectedWeeks.forEach((weekIndex, index) => {
+                const week = data.weeks[weekIndex];
+                if(!week) return;
+
+                let hasDataForWeek = false;
+
+                week.workouts?.forEach(wo => {
+                    wo.exercises?.forEach(ex => {
+                        if(selectedExerciseNames.includes(ex.name) && ex.sets) {
+                            const color = exerciseColorMap[ex.name];
+
+                            ex.sets.forEach((set, setIndex) => {
+                                hasDataForWeek = true;
+                                // Create unique label for this bar
+                                labels.push(`W${weekIndex+1} ${ex.name} S${setIndex+1}`);
+
+                                // Data
+                                goalValues.push(parseInt(set.reps || 0));
+                                actualValues.push(parseInt(set.client_reps || 0));
+
+                                // Colors
+                                goalColors.push(color);
+                                actualColors.push(color + '80'); // Transparent version
+                            });
+                        }
+                    });
+                });
+
+                // Add spacer/gap after each week (except the last one)
+                if (index < selectedWeeks.length - 1 && hasDataForWeek) {
+                    labels.push("");
+                    goalValues.push(null);
+                    actualValues.push(null);
+                    goalColors.push('rgba(0,0,0,0)');
+                    actualColors.push('rgba(0,0,0,0)');
+                }
+            });
+
+            // Destroy old chart
+            const ctx = document.getElementById('progress-chart').getContext('2d');
+            if(progressChart) progressChart.destroy();
+
+            progressChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Goal Reps',
+                            data: goalValues,
+                            backgroundColor: goalColors,
+                            borderColor: goalColors, // Solid border
+                            borderWidth: 1,
+                            barPercentage: 0.6,
+                            categoryPercentage: 0.8,
+                            order: 2, // Render behind
+                            grouped: false // Allow overlay
+                        },
+                        {
+                            label: 'Actual Reps',
+                            data: actualValues,
+                            backgroundColor: actualColors,
+                            borderColor: goalColors, // Border same as goal to link them visually
+                            borderWidth: 2,
+                            barPercentage: 0.8, // Slightly wider
+                            categoryPercentage: 0.8,
+                            order: 1, // Render in front
+                            grouped: false // Allow overlay
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Reps' }
+                        },
+                        x: {
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 90,
+                                minRotation: 45
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: { mode: 'index', intersect: false },
+                        legend: {
+                            labels: {
+                                generateLabels: (chart) => {
+                                    // Custom Legend to show Exercises instead of "Goal/Actual"
+                                    const legends = selectedExerciseNames.map(name => ({
+                                        text: name,
+                                        fillStyle: exerciseColorMap[name],
+                                        strokeStyle: exerciseColorMap[name],
+                                        lineWidth: 1
+                                    }));
+                                    // Add explicit "Actual vs Goal" info to legend if desired,
+                                    // but user asked for "exercise color".
+                                    return legends;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        renderProgram();
+    </script>
+</body>
+</html>
